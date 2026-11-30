@@ -354,6 +354,61 @@ real Instagram thumbnails) across two top-level categories plus a subcategory an
 failed reel — grouping, grid layout, and the failed-state badge all rendered correctly
 in dark mode. Test data wiped afterward.
 
+## Future ideas (2026-11-30) — not implemented, discuss before building
+
+User's rough ideas, as given:
+
+- **User-supplied Groq API key**: let each user bring their own key instead of sharing
+  the app's one, stored encrypted on the server.
+- **Encrypt all data sent to the server** (not just the API key).
+- **NSFW category**: a category (or filter) for adult/sensitive content.
+- **Google Drive storage**: maybe store transcripts/data in the user's own Drive
+  instead of the server, server just reads the JSON back. Rough idea, needs more
+  thought before scoping.
+- **CI/CD pipeline**, since this runs on a server — easier to ship new features safely.
+
+### My additions — security/safety
+
+- **Transport**: HTTPS/TLS in front of the API (reverse proxy — nginx/Caddy) with
+  HSTS; today the Oracle VM deploy is plain HTTP per the README. This is the actual
+  "encrypt data sent to the server" mechanism (TLS in transit) — probably what's
+  meant, distinct from encrypting data at rest.
+- **API key encryption at rest**: if users bring their own Groq key, never store it
+  plaintext — envelope-encrypt it (e.g. Fernet with a server-side master key from an
+  env var / secrets manager), never log it, never return it in any API response once
+  saved (write-only field).
+- **SSRF guard on `/inbox`**: today any URL is passed straight to yt-dlp server-side.
+  Before accepting user-controlled URLs for real, allowlist the domain (instagram.com,
+  youtube.com, etc.) so the server can't be used to fetch arbitrary internal/external
+  URLs.
+- **Rate limiting**: on `/auth/login` and `/auth/signup` (brute force / signup abuse),
+  and on `/inbox` per user (cost control — each reel costs real Groq API usage).
+- **Account/data deletion**: a real "delete my account" flow that cascades (already
+  possible via `ON DELETE CASCADE` in the schema) but needs an actual endpoint + UI,
+  plus deleting the user's `transcripts/*.json` files on disk.
+- **Backups**: automated `pg_dump` on a schedule once this holds real user data, not
+  just test rows.
+- **Audit trail**: a lightweight log of auth events (signup, login, failed login,
+  settings changes) — useful both for abuse detection and for the user themselves.
+
+### My additions — features
+
+- **NSFW handling**: could be done cheaply by asking the same categorization LLM call
+  to also return a boolean flag from the caption/transcript, then a default-hidden
+  "Sensitive" category + a settings toggle to show it — no separate image classifier
+  needed initially.
+- **Cross-platform ingestion** (ties into the "all social media" vision from the
+  Synapse naming): Pinterest/Reddit/LinkedIn links would reuse the same
+  extract→transcribe→categorize pipeline since yt-dlp already supports many of these
+  sites for video; Pinterest/Reddit image-only posts would need an OCR or
+  image-captioning step instead of Whisper.
+- **Data export**: a "download everything" endpoint (all reels + transcripts as a zip)
+  — good practice regardless of the Google Drive idea, and a stepping stone toward it.
+- **Category merge/rename**: currently create/delete only; merging two categories (and
+  reassigning their reels) will matter once auto-created subcategories pile up.
+- **Per-user usage visibility**: a simple "reels processed this month" counter, since
+  Groq's free tier has caps and users should see if they're near them.
+
 ## Suggested next steps
 
 1. Decide if/when to add Google/Instagram OAuth.
