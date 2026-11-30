@@ -46,7 +46,30 @@ function Thumbnail({ reel }) {
   );
 }
 
-export default function Feed({ token, initialQuery = "", onShowCategories, onShowSettings, onLogout }) {
+function ReelRow({ reel }) {
+  const line = reel.summary || reel.raw_caption || "Processing…";
+  return (
+    <a className="reel-row" href={reel.url} target="_blank" rel="noreferrer">
+      <span className="reel-row-thumb">
+        {reel.thumbnail_url ? (
+          <img src={reel.thumbnail_url} alt="" loading="lazy" />
+        ) : (
+          <span className="thumb-placeholder" aria-hidden="true">
+            ▶
+          </span>
+        )}
+        {reel.status === "failed" && (
+          <span className="thumb-badge" title="Couldn't process this reel" aria-hidden="true">
+            !
+          </span>
+        )}
+      </span>
+      <span className="reel-row-summary">{line}</span>
+    </a>
+  );
+}
+
+export default function Feed({ token, initialQuery = "", onBack, onShowCategories, onShowSettings, onLogout }) {
   const [reels, setReels] = useState(null);
   const [error, setError] = useState("");
   const [query, setQuery] = useState(initialQuery);
@@ -90,9 +113,12 @@ export default function Feed({ token, initialQuery = "", onShowCategories, onSho
   }, [reels, query]);
 
   return (
-    <AuthCard title="Your Reels" wide>
+    <AuthCard title="Saved" wide>
       <div className="feed">
         <div className="feed-toolbar">
+          <button type="button" className="button-secondary" onClick={onBack}>
+            ← Back
+          </button>
           <button type="button" className="button-secondary" onClick={onShowCategories}>
             Categories
           </button>
@@ -144,9 +170,9 @@ export default function Feed({ token, initialQuery = "", onShowCategories, onSho
           Array.from(filteredGroups.entries()).map(([category, items]) => (
             <section className="category-section" key={category}>
               <h2 className="category-title">{category}</h2>
-              <div className="thumb-grid">
+              <div className="reel-list">
                 {items.map((reel) => (
-                  <Thumbnail reel={reel} key={reel.id} />
+                  <ReelRow reel={reel} key={reel.id} />
                 ))}
               </div>
             </section>

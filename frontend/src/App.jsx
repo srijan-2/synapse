@@ -4,6 +4,7 @@ import { getToken, setToken, clearToken } from "./auth";
 import Login from "./pages/Login";
 import Signup from "./pages/Signup";
 import Feed from "./pages/Feed";
+import SavedScreen from "./pages/SavedScreen";
 import CategoriesScreen from "./pages/CategoriesScreen";
 import SettingsScreen from "./pages/SettingsScreen";
 import "./App.css";
@@ -12,7 +13,7 @@ export default function App() {
   const [token, setAuthToken] = useState(null);
   const [checkingToken, setCheckingToken] = useState(true);
   const [showSignup, setShowSignup] = useState(false);
-  const [view, setView] = useState("feed");
+  const [view, setView] = useState("saved");
   const [feedQuery, setFeedQuery] = useState("");
 
   useEffect(() => {
@@ -62,10 +63,25 @@ export default function App() {
         <SettingsScreen token={token} onShowFeed={() => setView("feed")} onLogout={handleLogout} />
       );
     }
+    if (view === "feed") {
+      return (
+        <Feed
+          token={token}
+          initialQuery={feedQuery}
+          onBack={() => {
+            setFeedQuery("");
+            setView("saved");
+          }}
+          onShowCategories={() => setView("categories")}
+          onShowSettings={() => setView("settings")}
+          onLogout={handleLogout}
+        />
+      );
+    }
     return (
-      <Feed
+      <SavedScreen
         token={token}
-        initialQuery={feedQuery}
+        onOpenSaved={() => setView("feed")}
         onShowCategories={() => setView("categories")}
         onShowSettings={() => setView("settings")}
         onLogout={handleLogout}
