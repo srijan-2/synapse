@@ -1,5 +1,6 @@
 import json
 import os
+import re
 
 import requests
 from fastapi import Depends, FastAPI, HTTPException
@@ -69,7 +70,10 @@ def login(item: SignupItem):
 
 @app.post("/inbox")
 def inbox(item: InboxItem, user_id: int = Depends(get_current_user_id)):
-    reel_id = db.insert_pending(user_id, item.url)
+    # Android share sheets often send a caption plus the link in one text blob.
+    match = re.search(r"https?://\S+", item.url)
+    url = match.group(0) if match else item.url
+    reel_id = db.insert_pending(user_id, url)
     return {"id": reel_id, "status": "queued"}
 
 
