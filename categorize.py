@@ -100,6 +100,9 @@ Extract and state the actual details asked for (links, names, steps) directly in
 tell the user to open the reel. If GitHub search results are included, use the best-matching one as the link.
 If nothing matches, say so plainly. Mention which reel URL(s) you're referencing.
 
+Write like a text message to a friend: plain sentences, no markdown (no **bold**, no headers, no numbered
+step lists), 2-4 sentences unless the question genuinely needs a short list of steps.
+
 Context:
 {context}
 

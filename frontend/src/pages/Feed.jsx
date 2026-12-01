@@ -14,7 +14,7 @@ function groupByCategory(reels) {
   const groups = new Map();
   for (const reel of reels) {
     const top = reel.categories?.find((c) => c.parent_id === null);
-    const key = top ? top.name : "Processing";
+    const key = top ? top.name : reel.status === "failed" ? "Couldn't process" : "Processing";
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key).push(reel);
   }
@@ -47,7 +47,7 @@ function Thumbnail({ reel }) {
 }
 
 function ReelRow({ reel }) {
-  const line = reel.summary || reel.raw_caption || "Processing…";
+  const line = reel.summary || reel.raw_caption || (reel.status === "failed" ? "Couldn't process this reel" : "Processing…");
   return (
     <a className="reel-row" href={reel.url} target="_blank" rel="noreferrer">
       <span className="reel-row-thumb">
