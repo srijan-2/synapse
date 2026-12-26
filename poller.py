@@ -32,8 +32,8 @@ def _assign_categories(user_id: int, reel_id: int, result: dict):
     db.set_reel_categories(reel_id, category_ids)
 
 
-def run_once():
-    pending = db.get_pending()
+def run_once(limit: int = 10):
+    pending = db.get_pending(limit=limit)
     for reel in pending:
         audio_path = None
         try:
@@ -59,6 +59,11 @@ def run_once():
                 category_names, allow_subcats,
             )
 
+            # Assign categories before the final mark_done: if this throws, the reel
+            # stays 'processing'/'pending' for retry instead of mark_done's success
+            # getting overwritten to 'failed' by the except block below, which would
+            # lose a done reel's real caption/transcript/summary data.
+            _assign_categories(reel["user_id"], reel["id"], result)
             db.mark_done(
                 reel["id"],
                 meta["raw_caption"],
@@ -71,11 +76,11 @@ def run_once():
                 transcript_path=transcript_path,
                 thumbnail_url=meta.get("thumbnail_url") or None,
             )
-            _assign_categories(reel["user_id"], reel["id"], result)
             print(f"done: {reel['url']}")
         except Exception as e:
             db.mark_failed(reel["id"], str(e))
-            print(f"failed: {reel['url']} ({e})")
+            will_retry = reel["attempts"] < db.MAX_ATTEMPTS
+            print(f"{'retrying' if will_retry else 'failed'}: {reel['url']} ({e})")
         finally:
             if audio_path and os.path.exists(audio_path):
                 os.remove(audio_path)

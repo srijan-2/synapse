@@ -5,3 +5,5 @@ yt-dlp
 psycopg2-binary
 passlib[bcrypt]
 python-jose
+pytest  # dev/test only
+httpx  # dev/test only, needed by fastapi.testclient

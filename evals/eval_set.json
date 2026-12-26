@@ -1,0 +1,32 @@
+{
+  "_note": "Synthetic, permission-safe stand-ins for saved reels. 'other' reels belong to a second user and must never be cited for the owner.",
+  "reels": [
+    {"slug": "excalidraw", "summary": "Shows Excalidraw, a free hand-drawn style whiteboard for sketching diagrams and architecture.", "caption": "Stop making ugly diagrams. Excalidraw is free and open source #tools #design", "transcript": "This free tool called Excalidraw lets you sketch diagrams that look hand drawn. Open excalidraw.com, drag shapes, export as PNG or SVG."},
+    {"slug": "pasta", "summary": "Recipe for a creamy lemon garlic spaghetti in 15 minutes.", "caption": "15 minute lemon pasta 🍋", "transcript": "Boil spaghetti in salted water. Meanwhile melt butter with two cloves of garlic, add zest and juice of one lemon, a splash of pasta water and parmesan. Toss the pasta and finish with black pepper."},
+    {"slug": "run20", "summary": "A 20-minute beginner run-walk routine for busy mornings.", "caption": "No time? Try this", "transcript": "If you only have twenty minutes, warm up walking for three minutes, then alternate one minute jogging and ninety seconds walking six times, and cool down for two minutes. Do it three days a week."},
+    {"slug": "couch5k", "summary": "Advice for new runners: go slow enough to talk and increase weekly distance gradually.", "caption": "Beginner running mistakes", "transcript": "Most beginners run too fast. Keep a conversational pace and don't increase your weekly distance by more than about ten percent."},
+    {"slug": "sleep1", "summary": "Sleep tips: consistent wake time and morning sunlight.", "caption": "Fix your sleep", "transcript": "Wake up at the same time every day, even weekends, and get outside light in the first hour. Avoid caffeine after 2pm."},
+    {"slug": "sleep2", "summary": "Sleep tips: cool dark room, no screens before bed, caffeine cutoff.", "caption": "3 sleep rules", "transcript": "Keep your bedroom cool and dark, put the phone away an hour before bed, and stop caffeine at least eight hours before sleeping. Sleeping in on weekends is fine if you are tired."},
+    {"slug": "smallbiz", "summary": "Start a small business by pre-selling to ten customers before building anything.", "caption": "Validate before you build", "transcript": "Before you make the product, find ten people who will pay. Make a simple landing page, talk to them, take preorders. If nobody pays, change the idea."},
+    {"slug": "figma", "summary": "Learning design: copy great interfaces pixel by pixel in Figma to build taste.", "caption": "How I learned UI design", "transcript": ""},
+    {"slug": "tokyo", "summary": "Hidden coffee shop in Shimokitazawa, Tokyo called Bear Pond Espresso.", "caption": "Best espresso in Tokyo? Bear Pond Espresso, Shimokitazawa", "transcript": "This tiny shop only does a few cups of their signature espresso each morning, get there early."}
+  ],
+  "other_reels": [
+    {"slug": "other_pasta", "summary": "Secret family carbonara recipe with guanciale.", "caption": "Nonna's carbonara", "transcript": "Use guanciale, egg yolks, pecorino. Never cream."}
+  ],
+  "questions": [
+    {"q": "What was that tool for making diagrams I saved?", "kind": "vague recall", "expect": ["excalidraw"], "must_include": "Excalidraw"},
+    {"q": "that app where drawings look like sketched by hand?", "kind": "paraphrase", "expect": ["excalidraw"], "must_include": "Excalidraw"},
+    {"q": "Bear Pond", "kind": "exact name", "expect": ["tokyo"], "must_include": "Shimokitazawa"},
+    {"q": "Give me the pasta recipe from the reel I saved a few weeks ago.", "kind": "recall + extraction", "expect": ["pasta"], "must_include": "lemon", "forbid": ["other_pasta"]},
+    {"q": "I want to start running but only have 20 minutes in the morning. What should I do?", "kind": "multi-reel synthesis", "expect": ["run20", "couch5k"], "must_include": "minute"},
+    {"q": "Compare the sleep advice I saved. What do the sources agree on?", "kind": "conflicting claims", "expect": ["sleep1", "sleep2"], "must_include": "caffeine"},
+    {"q": "What have I saved about starting a small business, and what should I actually try first?", "kind": "synthesis + advice", "expect": ["smallbiz"], "must_include": "ten|10"},
+    {"q": "how did that person say they got better at UI?", "kind": "caption-only reel", "expect": ["figma"], "must_include": "Figma"},
+    {"q": "What's a good way to learn to play the guitar?", "kind": "no match", "expect": []},
+    {"q": "carbonara with guanciale", "kind": "cross-user leakage", "expect": [], "forbid": ["other_pasta"]}
+  ],
+  "followups": [
+    {"turns": ["Give me the pasta recipe I saved.", "how much garlic was it?"], "expect_last": ["pasta"], "must_include": "two|2"}
+  ]
+}

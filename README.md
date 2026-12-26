@@ -56,9 +56,20 @@ defaults to `http://localhost:5173`) — set it to match wherever you run the fr
    extension) and copy it to the VM, then set `COOKIES_FILE` to its path (see the
    service files below). Cookies expire periodically — re-export when extraction
    starts failing with auth errors.
-4. Open the port you'll serve on (default 8000) in the VM's **Security List /
-   Network Security Group** in the Oracle console, and in the OS firewall
-   (`sudo ufw allow 8000` if using ufw).
+4. **Put the API behind HTTPS before using it for real** — the JWT bearer token is a
+   bearer credential, and anything sent over plain HTTP (including the Android
+   Shortcut below) can be read by anyone on the same network path. Put a reverse
+   proxy in front of uvicorn, e.g. [Caddy](https://caddyhub.io) (automatic TLS cert,
+   zero config beyond a domain name):
+   ```bash
+   sudo apt install caddy
+   echo "yourdomain.example.com {
+       reverse_proxy localhost:8000
+   }" | sudo tee /etc/caddy/Caddyfile
+   sudo systemctl reload caddy
+   ```
+   or nginx + certbot if you prefer. Only open port 443 (and 80 for the ACME
+   challenge) in the VM's Security List / firewall — do not expose 8000 directly.
 5. Install the systemd units from `systemd/` (replace `<vm-user>` with your actual
    username — the `@<user>` suffix is systemd's template-instance syntax, it reads
    `/home/<user>/REELs` and runs as that user):
@@ -92,7 +103,9 @@ defaults to `http://localhost:5173`) — set it to match wherever you run the fr
 1. Install **HTTP Shortcuts** from the Play Store.
 2. Tap `+` to create a new shortcut:
    - **Method**: `POST`
-   - **URL**: `http://<your-vm-ip>:8000/inbox`
+   - **URL**: `https://yourdomain.example.com/inbox` (use `https://`, not a raw
+     `http://<ip>:8000` URL — see the HTTPS step in the deploy section above; the
+     bearer token below is sent in plain text over whatever transport you pick)
    - **Request headers**: add `Authorization: Bearer <your token from /auth/login>`
    - **Request body**: choose "Custom text", content type `application/json`, body:
      ```json
@@ -108,6 +121,19 @@ defaults to `http://localhost:5173`) — set it to match wherever you run the fr
    named it) → it posts automatically, no extra taps.
 
 ## Notes
+- `/inbox` only accepts `https://instagram.com/...` (or a subdomain) reel/post links; anything
+  else is rejected with 400 before yt-dlp ever runs. yt-dlp itself still resolves DNS and follows
+  redirects server-side for whatever Instagram returns, so for real SSRF hardening run the API/poller
+  with egress restricted to Instagram's IP ranges (e.g. an egress firewall or network policy) —
+  the URL allowlist alone doesn't sandbox yt-dlp's own requests.
+- `/reels` is paginated (`?limit=&offset=`, max 100 per page); `/search` and `/ask` cap `limit` and
+  the length of `q`.
+- `/auth/signup`, `/auth/login` and `/inbox` are rate-limited per IP/user (in-process, so this
+  resets if you run more than one API worker — fine for a single-instance deploy, not for a
+  horizontally scaled one).
+- A reel that fails processing is retried up to `db.MAX_ATTEMPTS` (3) times before being marked
+  `failed` for good; a crashed run's claimed-but-never-finished rows are reclaimed after
+  `db.STALE_LEASE_MINUTES` (10).
 - Only public reels can be extracted (yt-dlp has no access to private/friends-only "Saved" posts) — you still need to manually share each one you want indexed.
 - The app now uses Postgres (`DATABASE_URL`) instead of SQLite; migrations in `migrations/*.sql` run automatically on API startup (`db.run_migrations()`), tracked in a `schema_migrations` table. The API and the poller must point at the same database.
 - Every account gets its own copy of a default category list on signup and can add/delete categories and subcategories freely; turn on `allow_llm_subcategories` in `/settings` to let the LLM invent new subcategories automatically while processing reels.

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import Markdown from "react-markdown";
 import { ask, getReels } from "../api";
 import AuthCard from "../components/AuthCard";
 import ErrorMessage from "../components/ErrorMessage";
@@ -69,8 +70,20 @@ function ReelRow({ reel }) {
   );
 }
 
+function MarkdownLink({ href, children }) {
+  return (
+    <a href={href} target="_blank" rel="noopener noreferrer">
+      {children}
+    </a>
+  );
+}
+
+const PAGE_SIZE = 30;
+
 export default function Feed({ token, initialQuery = "", onBack, onShowCategories, onShowSettings, onLogout }) {
   const [reels, setReels] = useState(null);
+  const [total, setTotal] = useState(0);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState("");
   const [query, setQuery] = useState(initialQuery);
 
@@ -79,10 +92,26 @@ export default function Feed({ token, initialQuery = "", onBack, onShowCategorie
   const [asking, setAsking] = useState(false);
 
   useEffect(() => {
-    getReels(token)
-      .then(setReels)
+    getReels(token, { limit: PAGE_SIZE, offset: 0 })
+      .then((data) => {
+        setReels(data.items);
+        setTotal(data.total);
+      })
       .catch((err) => setError(err.message));
   }, [token]);
+
+  async function handleLoadMore() {
+    setLoadingMore(true);
+    try {
+      const data = await getReels(token, { limit: PAGE_SIZE, offset: reels.length });
+      setReels((prev) => [...prev, ...data.items]);
+      setTotal(data.total);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoadingMore(false);
+    }
+  }
 
   function handleQueryChange(value) {
     setQuery(value);
@@ -144,14 +173,20 @@ export default function Feed({ token, initialQuery = "", onBack, onShowCategorie
         </form>
         {askError && <ErrorMessage>{askError}</ErrorMessage>}
         {askResult && (
-          <div className="ask-answer">
-            <p>{askResult.answer}</p>
+          <div className="ask-answer" aria-live="polite">
+            <p className="ask-label">Answer</p>
+            <div className="ask-markdown">
+              <Markdown components={{ a: MarkdownLink }}>{askResult.answer}</Markdown>
+            </div>
             {askResult.matches?.length > 0 && (
-              <div className="thumb-grid thumb-grid--compact">
-                {askResult.matches.map((reel) => (
-                  <Thumbnail reel={reel} key={reel.id} />
-                ))}
-              </div>
+              <>
+                <p className="ask-label">Sources · {askResult.matches.length}</p>
+                <div className="thumb-grid thumb-grid--compact">
+                  {askResult.matches.map((reel) => (
+                    <Thumbnail reel={reel} key={reel.id} />
+                  ))}
+                </div>
+              </>
             )}
           </div>
         )}
@@ -177,6 +212,16 @@ export default function Feed({ token, initialQuery = "", onBack, onShowCategorie
               </div>
             </section>
           ))}
+        {reels && !query && reels.length < total && (
+          <button
+            type="button"
+            className="button-secondary"
+            onClick={handleLoadMore}
+            disabled={loadingMore}
+          >
+            {loadingMore ? "Loading…" : `Load more (${total - reels.length} left)`}
+          </button>
+        )}
       </div>
     </AuthCard>
   );
