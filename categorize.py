@@ -1,5 +1,6 @@
 import json
 import os
+import time
 
 import requests
 
@@ -8,12 +9,21 @@ MODEL = os.environ.get("GROQ_MODEL", "openai/gpt-oss-20b")
 
 
 def _generate(prompt: str) -> str:
-    resp = requests.post(
-        "https://api.groq.com/openai/v1/chat/completions",
-        headers={"Authorization": f"Bearer {GROQ_API_KEY}"},
-        json={"model": MODEL, "messages": [{"role": "user", "content": prompt}]},
-        timeout=60,
-    )
+    for attempt in range(3):
+        resp = requests.post(
+            "https://api.groq.com/openai/v1/chat/completions",
+            headers={"Authorization": f"Bearer {GROQ_API_KEY}"},
+            json={"model": MODEL, "messages": [{"role": "user", "content": prompt}]},
+            timeout=60,
+        )
+        # A chat turn makes two calls; a short per-minute rate limit shouldn't fail the turn.
+        if resp.status_code != 429 or attempt == 2:
+            break
+        try:
+            wait = float(resp.headers.get("retry-after", 2))
+        except ValueError:
+            wait = 2.0
+        time.sleep(min(wait, 10))
     resp.raise_for_status()
     return resp.json()["choices"][0]["message"]["content"]
 
@@ -43,15 +53,34 @@ Transcript: {transcript}
     raw = _generate(prompt).strip()
     try:
         result = json.loads(raw)
-    except json.JSONDecodeError:
+        if not isinstance(result, dict):
+            raise ValueError("not a JSON object")
+    except (json.JSONDecodeError, ValueError):
+        # Malformed output: never surface the LLM's raw text as if it were a real summary.
         return {"category": category_names[0] if category_names else "uncategorized",
-                "subcategories": [], "tags": [], "summary": raw[:200]}
-    if result.get("category") not in category_names:
-        result["category"] = category_names[0] if category_names else "uncategorized"
-    result.setdefault("subcategories", [])
-    if not allow_subcategories:
-        result["subcategories"] = []
-    return result
+                "subcategories": [], "tags": [], "summary": ""}
+    return _validate_result(result, category_names, allow_subcategories)
+
+
+def _bounded_strings(value, max_items: int, max_len: int) -> list[str]:
+    if not isinstance(value, list):
+        return []
+    return [v[:max_len] for v in value if isinstance(v, str) and v.strip()][:max_items]
+
+
+def _validate_result(result: dict, category_names: list[str], allow_subcategories: bool) -> dict:
+    category = result.get("category")
+    if not isinstance(category, str) or category not in category_names:
+        category = category_names[0] if category_names else "uncategorized"
+
+    subcategories = _bounded_strings(result.get("subcategories"), max_items=5, max_len=60) \
+        if allow_subcategories else []
+    tags = _bounded_strings(result.get("tags"), max_items=10, max_len=40)
+
+    summary = result.get("summary")
+    summary = summary[:500] if isinstance(summary, str) else ""
+
+    return {"category": category, "subcategories": subcategories, "tags": tags, "summary": summary}
 
 
 def github_search(name: str, limit: int = 3) -> list[dict]:
@@ -100,8 +129,11 @@ Extract and state the actual details asked for (links, names, steps) directly in
 tell the user to open the reel. If GitHub search results are included, use the best-matching one as the link.
 If nothing matches, say so plainly. Mention which reel URL(s) you're referencing.
 
-Write like a text message to a friend: plain sentences, no markdown (no **bold**, no headers, no numbered
-step lists), 2-4 sentences unless the question genuinely needs a short list of steps.
+Format the answer in Markdown like a polished chat assistant reply:
+- Open with a one or two sentence direct answer.
+- Use a numbered list for steps and bullets for several items; skip lists when one sentence is enough.
+- **Bold** key names, put commands/code in `backticks`, and write links as [readable name](url).
+- No headings, no tables, no filler. Keep it short.
 
 Context:
 {context}

@@ -41,10 +41,12 @@ export default function CategoriesScreen({ token, onOpenCategory, onShowFeed, on
   const [error, setError] = useState("");
 
   useEffect(() => {
-    Promise.all([getCategories(token), getReels(token)])
-      .then(([cats, reelRows]) => {
+    // Covers only the most recent 100 reels for cover art/counts — a lean bound
+    // instead of fetching every reel; large libraries will show a partial count here.
+    Promise.all([getCategories(token), getReels(token, { limit: 100, offset: 0 })])
+      .then(([cats, reelData]) => {
         setCategories(cats);
-        setReels(reelRows);
+        setReels(reelData.items);
       })
       .catch((err) => setError(err.message));
   }, [token]);

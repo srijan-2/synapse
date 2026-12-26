@@ -16,22 +16,29 @@ function BookmarkIcon() {
   );
 }
 
-export default function SavedScreen({ token, onOpenSaved, onShowCategories, onShowSettings, onLogout }) {
+export default function SavedScreen({ token, onAsk, onOpenSaved, onShowCategories, onShowSettings, onLogout }) {
   const [reels, setReels] = useState(null);
+  const [total, setTotal] = useState(0);
   const [error, setError] = useState("");
 
   useEffect(() => {
-    getReels(token)
-      .then(setReels)
+    getReels(token, { limit: 6, offset: 0 })
+      .then((data) => {
+        setReels(data.items);
+        setTotal(data.total);
+      })
       .catch((err) => setError(err.message));
   }, [token]);
 
-  const preview = (reels || []).slice(0, 6);
+  const preview = reels || [];
 
   return (
     <AuthCard title="Your Instagram">
       <div className="feed">
         <div className="feed-toolbar">
+          <button type="button" className="button-secondary" onClick={onAsk}>
+            Ask
+          </button>
           <button type="button" className="button-secondary" onClick={onShowCategories}>
             Categories
           </button>
@@ -50,14 +57,14 @@ export default function SavedScreen({ token, onOpenSaved, onShowCategories, onSh
           className="saved-card"
           onClick={onOpenSaved}
           disabled={!reels}
-          aria-label={`Open saved reels, ${reels?.length ?? 0} items`}
+          aria-label={`Open saved reels, ${total} items`}
         >
           <span className="saved-card-header">
             <BookmarkIcon />
             <span className="saved-card-text">
               <span className="saved-card-title">Saved</span>
               <span className="saved-card-count">
-                {reels === null ? "Loading…" : `${reels.length} reel${reels.length === 1 ? "" : "s"}`}
+                {reels === null ? "Loading…" : `${total} reel${total === 1 ? "" : "s"}`}
               </span>
             </span>
           </span>

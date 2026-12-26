@@ -53,18 +53,22 @@ def download_audio(url: str) -> str:
     Caller must delete the returned file.
     """
     out_template = os.path.join(tempfile.gettempdir(), f"reel-audio-{uuid.uuid4().hex}.%(ext)s")
-    cmd = ["yt-dlp", "-f", "bestaudio", "-o", out_template, url]
+    glob_pattern = out_template.replace("%(ext)s", "*")
+    cmd = ["yt-dlp", "-f", "bestaudio", "--max-filesize", "100M", "-o", out_template, url]
     if COOKIES_FILE:
         cmd += ["--cookies", COOKIES_FILE]
     elif COOKIES_FROM_BROWSER:
         cmd += ["--cookies-from-browser", COOKIES_FROM_BROWSER]
     try:
         subprocess.run(cmd, capture_output=True, text=True, timeout=120, check=True)
-    except subprocess.CalledProcessError as e:
+    except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as e:
+        # yt-dlp can leave a partial file behind on failure/timeout (e.g. hitting --max-filesize).
+        for partial in glob.glob(glob_pattern):
+            os.remove(partial)
+        if isinstance(e, subprocess.TimeoutExpired):
+            raise ExtractionError("yt-dlp audio download timed out") from e
         raise ExtractionError(e.stderr.strip() or "yt-dlp audio download failed") from e
-    except subprocess.TimeoutExpired as e:
-        raise ExtractionError("yt-dlp audio download timed out") from e
-    matches = glob.glob(out_template.replace("%(ext)s", "*"))
+    matches = glob.glob(glob_pattern)
     if not matches:
         raise ExtractionError("yt-dlp did not produce an audio file")
     return matches[0]
